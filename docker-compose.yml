@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  # PostgreSQL database
+  db:
+    image: postgres:15-alpine
+    container_name: trust-backend-db
+    environment:
+      POSTGRES_USER: trust_user
+      POSTGRES_PASSWORD: trust_password
+      POSTGRES_DB: trust_backend
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trust_user -d trust_backend"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Trust Backend API
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: trust-backend-api
+    environment:
+      DATABASE_URL: postgresql://trust_user:trust_password@db:5432/trust_backend
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-this-in-production}
+      DEBUG: "false"
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  postgres_data:
